@@ -1,0 +1,1063 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MK.20270 Fabrication Status Portal</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          colors: {
+            navy: '#0f2744',
+            navyLight: '#17385f',
+            accent: '#2563eb'
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+    }
+    /* Custom scrollbar for wide data tables */
+    .table-scroll::-webkit-scrollbar {
+      height: 8px;
+      width: 8px;
+    }
+    .table-scroll::-webkit-scrollbar-track {
+      background: #f1f5f9;
+      border-radius: 4px;
+    }
+    .table-scroll::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 4px;
+    }
+    .table-scroll::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+    /* Sticky first two columns on desktop for easy tracking */
+    @media (min-width: 768px) {
+      .sticky-col-1 {
+        position: sticky;
+        left: 0;
+        z-index: 10;
+      }
+      .sticky-col-2 {
+        position: sticky;
+        left: 52px;
+        z-index: 10;
+      }
+    }
+    input[type="date"] {
+      min-width: 132px;
+    }
+    @keyframes pulse-dot {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+    .animate-pulse-dot {
+      animation: pulse-dot 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Top Corporate Header -->
+  <header class="bg-navy text-white shadow-md sticky top-0 z-30">
+    <div class="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-4">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <!-- Brand & Title -->
+        <div class="flex items-start sm:items-center gap-3">
+          <div class="w-10 h-10 rounded-lg bg-accent flex items-center justify-center shrink-0 shadow-inner">
+            <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M3 14h18m-9-4v8m-7 0h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+            </svg>
+          </div>
+          <div>
+            <h1 class="text-lg sm:text-xl font-bold tracking-tight leading-tight">MK.20270 Fabrication Status Portal</h1>
+            <p class="text-xs sm:text-sm text-slate-300">Vessel Shell &amp; Skirt Fabrication Tracker | Al Jubail Workshop</p>
+          </div>
+        </div>
+
+        <!-- Status Badges & Navigation Tabs -->
+        <div class="flex flex-col sm:flex-row sm:items-center gap-3">
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <span id="sync-badge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-800 border border-slate-600 text-slate-200 font-medium">
+              <span id="sync-dot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse-dot"></span>
+              <span id="sync-text">Connecting...</span>
+            </span>
+            <span id="last-updated" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-navyLight border border-slate-600 text-slate-200">
+              <svg class="w-3.5 h-3.5 text-slate-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              <span>Last Updated: <strong id="last-updated-time" class="font-semibold text-white">--</strong></span>
+            </span>
+          </div>
+
+          <!-- Nav Tabs -->
+          <nav class="flex items-center bg-slate-900/50 p-1 rounded-lg border border-slate-700" role="tablist">
+            <button id="tab-dashboard" role="tab" aria-selected="true"
+              class="px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-md transition-all bg-accent text-white shadow-sm whitespace-nowrap">
+              Executive Dashboard
+            </button>
+            <button id="tab-tracker" role="tab" aria-selected="false"
+              class="px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-md transition-all text-slate-300 hover:text-white hover:bg-slate-800 whitespace-nowrap">
+              Fabrication Tracker (Edit)
+            </button>
+          </nav>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- Loading Overlay -->
+    <div id="loading-banner" class="bg-white border border-slate-200 rounded-xl p-6 text-center shadow-sm">
+      <div class="inline-block w-7 h-7 border-4 border-accent border-t-transparent rounded-full animate-spin mb-2"></div>
+      <p class="text-sm font-medium text-slate-700">Loading real-time fabrication data...</p>
+    </div>
+
+    <!-- Error Banner (hidden by default) -->
+    <div id="error-banner" class="hidden bg-red-50 border border-red-200 text-red-800 rounded-xl px-4 py-3 text-sm flex items-center justify-between gap-3">
+      <span id="error-message">Unable to sync with cloud database.</span>
+      <button onclick="document.getElementById('error-banner').classList.add('hidden')" class="text-red-600 hover:text-red-800 font-semibold text-xs px-2 py-1 rounded">Dismiss</button>
+    </div>
+
+    <!-- ===================== TAB 1: EXECUTIVE DASHBOARD ===================== -->
+    <section id="view-dashboard" class="space-y-6">
+
+      <!-- Legacy Date Note -->
+      <div class="bg-blue-50 border border-blue-200 rounded-xl px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-blue-900">
+        <div class="flex items-start sm:items-center gap-2">
+          <svg class="w-4 h-4 text-accent shrink-0 mt-0.5 sm:mt-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          <span>
+            <strong>Progress Rule:</strong> A stage counts as <strong>Done</strong> if it has a valid completion date (YYYY-MM-DD) or legacy text <em>&quot;Done&quot;</em>. <strong>Overall Progress %</strong> = Completed applicable stages &divide; Total non-N/A stages across all 8 stages up to Re-Rolling.
+          </span>
+        </div>
+        <span id="legacy-count-note" class="shrink-0 font-semibold text-amber-800 bg-amber-100 border border-amber-200 px-2.5 py-0.5 rounded-full hidden"></span>
+      </div>
+
+      <!-- KPI Cards Row -->
+      <div id="kpi-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6 gap-3 sm:gap-4">
+        <!-- Populated dynamically -->
+      </div>
+
+      <!-- Charts Row -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-4 sm:p-5">
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <h2 class="text-sm sm:text-base font-bold text-slate-900">Overall Progress by Equipment Tag</h2>
+              <p class="text-xs text-slate-500">All 8 fabrication stages up to Re-Rolling (%)</p>
+            </div>
+            <span class="text-[11px] font-semibold text-slate-500 bg-slate-100 px-2 py-1 rounded-md">10 Tags</span>
+          </div>
+          <div class="relative w-full h-72 sm:h-80">
+            <canvas id="tagProgressChart"></canvas>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-4 sm:p-5">
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <h2 class="text-sm sm:text-base font-bold text-slate-900">Stage Completion %</h2>
+              <p class="text-xs text-slate-500">Completed vs. applicable (non-N/A) joints per stage</p>
+            </div>
+            <span class="text-[11px] font-semibold text-slate-500 bg-slate-100 px-2 py-1 rounded-md">8 Stages</span>
+          </div>
+          <div class="relative w-full h-72 sm:h-80">
+            <canvas id="stageCompletionChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Summary Table by Equipment Tag -->
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-4 sm:px-6 py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm sm:text-base font-bold text-slate-900">Summary by Equipment Tag</h2>
+            <p class="text-xs text-slate-500">Live consolidated counts across WO: MK.20270</p>
+          </div>
+          <div class="text-xs text-slate-500">View-only executive summary</div>
+        </div>
+        <div class="overflow-x-auto table-scroll">
+          <table class="w-full text-xs sm:text-sm text-left border-collapse">
+            <thead class="bg-slate-50 text-slate-700 border-b border-slate-200 text-[11px] uppercase tracking-wider">
+              <tr>
+                <th class="px-4 py-3 font-semibold whitespace-nowrap">Tag #</th>
+                <th class="px-3 py-3 font-semibold text-center whitespace-nowrap">Total Joints</th>
+                <th class="px-3 py-3 font-semibold text-center whitespace-nowrap">Cutting Done</th>
+                <th class="px-3 py-3 font-semibold text-center whitespace-nowrap">Beveling Done</th>
+                <th class="px-3 py-3 font-semibold text-center whitespace-nowrap">P2P Fitup Done</th>
+                <th class="px-3 py-3 font-semibold text-center whitespace-nowrap">P2P Weld Done</th>
+                <th class="px-3 py-3 font-semibold text-center whitespace-nowrap">Rolling Done</th>
+                <th class="px-3 py-3 font-semibold text-center whitespace-nowrap">LS Fitup Done</th>
+                <th class="px-3 py-3 font-semibold text-center whitespace-nowrap">LS Weld Done</th>
+                <th class="px-3 py-3 font-semibold text-center whitespace-nowrap">Re-Rolling Done</th>
+                <th class="px-4 py-3 font-semibold whitespace-nowrap min-w-[160px]">Overall Progress %</th>
+              </tr>
+            </thead>
+            <tbody id="summary-tbody" class="divide-y divide-slate-100">
+              <!-- Populated dynamically -->
+            </tbody>
+            <tfoot id="summary-tfoot" class="bg-slate-100 border-t-2 border-slate-300 font-bold text-slate-900">
+              <!-- Populated dynamically -->
+            </tfoot>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== TAB 2: FABRICATION TRACKER (EDIT) ===================== -->
+    <section id="view-tracker" class="hidden space-y-4">
+
+      <!-- Filter Bar -->
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-4">
+        <div class="flex flex-col lg:flex-row lg:items-center gap-3">
+          <div class="flex-1 min-w-[200px]">
+            <label for="filter-search" class="sr-only">Search Joint or Remark</label>
+            <div class="relative">
+              <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M10.5 18a7.5 7.5 0 100-15 7.5 7.5 0 000 15z" />
+              </svg>
+              <input id="filter-search" type="text" placeholder="Search by Joint # (e.g. AL-1), Tag, MOC, or Remark..."
+                class="w-full pl-9 pr-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-accent focus:border-accent outline-none" />
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-3">
+            <select id="filter-tag" class="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white focus:ring-2 focus:ring-accent focus:border-accent outline-none">
+              <option value="ALL">All Equipment Tags</option>
+            </select>
+
+            <select id="filter-avail" class="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white focus:ring-2 focus:ring-accent focus:border-accent outline-none">
+              <option value="ALL">Plates: All</option>
+              <option value="Available">Available</option>
+              <option value="Not Available">Not Available</option>
+            </select>
+
+            <button id="btn-export-csv"
+              class="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-navy hover:bg-navyLight rounded-lg transition-colors shadow-sm whitespace-nowrap">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V4" />
+              </svg>
+              Export CSV
+            </button>
+          </div>
+        </div>
+        <div class="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+          <span id="tracker-showing-count">Showing 61 of 61 joints</span>
+          <span>Changes save automatically to cloud &amp; update the Executive Dashboard in real time.</span>
+        </div>
+      </div>
+
+      <!-- Editable Tracker Table -->
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="overflow-x-auto table-scroll max-h-[70vh]">
+          <table class="w-full text-xs text-left border-collapse">
+            <thead class="bg-slate-800 text-white sticky top-0 z-20 text-[11px] uppercase tracking-wider">
+              <tr>
+                <th class="px-2 py-3 font-semibold text-center sticky-col-1 bg-slate-800 min-w-[52px]">Sr.#</th>
+                <th class="px-3 py-3 font-semibold sticky-col-2 bg-slate-800 min-w-[136px] border-r border-slate-700">Tag #</th>
+                <th class="px-2.5 py-3 font-semibold">MOC</th>
+                <th class="px-2.5 py-3 font-semibold">Joint #</th>
+                <th class="px-2.5 py-3 font-semibold text-right">Width (mm)</th>
+                <th class="px-2.5 py-3 font-semibold text-right">Thk. (mm)</th>
+                <th class="px-2.5 py-3 font-semibold text-right">I.D (mm)</th>
+                <th class="px-2.5 py-3 font-semibold">Description</th>
+                <th class="px-2.5 py-3 font-semibold min-w-[140px]">Plates Availability</th>
+                <th class="px-2.5 py-3 font-semibold min-w-[148px]">Cutting</th>
+                <th class="px-2.5 py-3 font-semibold min-w-[148px]">Beveling</th>
+                <th class="px-2.5 py-3 font-semibold min-w-[148px]">P2P Fitup</th>
+                <th class="px-2.5 py-3 font-semibold min-w-[148px]">P2P Welding</th>
+                <th class="px-2.5 py-3 font-semibold min-w-[148px]">Rolling</th>
+                <th class="px-2.5 py-3 font-semibold min-w-[148px]">Long Seam Fitup</th>
+                <th class="px-2.5 py-3 font-semibold min-w-[148px]">Long Seam Welding</th>
+                <th class="px-2.5 py-3 font-semibold min-w-[148px]">Re-Rolling</th>
+                <th class="px-3 py-3 font-semibold min-w-[200px]">Remarks</th>
+              </tr>
+            </thead>
+            <tbody id="tracker-tbody" class="divide-y divide-slate-200">
+              <!-- Populated dynamically -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+    <div id="toast-inner" class="flex items-center gap-2 px-4 py-2.5 rounded-lg shadow-lg text-sm font-medium bg-emerald-600 text-white">
+      <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+      </svg>
+      <span id="toast-msg">Saved</span>
+    </div>
+  </div>
+
+  <!-- Firebase + App Logic -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getFirestore,
+      collection,
+      doc,
+      getDocs,
+      setDoc,
+      updateDoc,
+      onSnapshot,
+      writeBatch
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // =========================================================================
+    // INITIAL SEED DATA (Exact 61 records from Fabrication_Tracker_MK20270-v3.xlsx)
+    // =========================================================================
+    const INITIAL_DATA = [
+      {"sr": 1, "priority": "", "tag": "M01_572-D-0050", "moc": "HIC", "joint": "AL-1", "width": 2300, "thk": "42", "id": 3100, "desc": "Shell", "avail": "Not Available", "cutting": "", "beveling": "", "p2p_fitup": "N/A", "p2p_weld": "N/A", "rolling": "", "ls_fitup": "", "ls_weld": "", "rerolling": "", "remarks": ""},
+      {"sr": 2, "priority": "", "tag": "M01_572-D-0050", "moc": "HIC", "joint": "AL-2", "width": 2300, "thk": "42", "id": 3100, "desc": "Shell", "avail": "Not Available", "cutting": "", "beveling": "", "p2p_fitup": "N/A", "p2p_weld": "N/A", "rolling": "", "ls_fitup": "", "ls_weld": "", "rerolling": "", "remarks": ""},
+      {"sr": 3, "priority": "", "tag": "M01_572-D-0050", "moc": "HIC", "joint": "AL-3", "width": 2300, "thk": "42", "id": 3100, "desc": "Shell", "avail": "Not Available", "cutting": "", "beveling": "", "p2p_fitup": "N/A", "p2p_weld": "N/A", "rolling": "", "ls_fitup": "", "ls_weld": "", "rerolling": "", "remarks": ""},
+      {"sr": 4, "priority": "", "tag": "M01_572-D-0050", "moc": "HIC", "joint": "AL-4", "width": 2300, "thk": "42", "id": 3100, "desc": "Shell", "avail": "Not Available", "cutting": "", "beveling": "", "p2p_fitup": "N/A", "p2p_weld": "N/A", "rolling": "", "ls_fitup": "", "ls_weld": "", "rerolling": "", "remarks": ""},
+      {"sr": 5, "priority": "", "tag": "M01_572-D-0050", "moc": "HIC", "joint": "AL-5", "width": 776, "thk": "12+3.2", "id": 610, "desc": "Boot Shell", "avail": "Not Available", "cutting": "", "beveling": "", "p2p_fitup": "N/A", "p2p_weld": "N/A", "rolling": "", "ls_fitup": "", "ls_weld": "", "rerolling": "", "remarks": ""},
+      {"sr": 6, "priority": "", "tag": "M02_572-D-0051", "moc": "HIC", "joint": "AL-1", "width": 2470, "thk": "46", "id": 2500, "desc": "Shell", "avail": "Not Available", "cutting": "", "beveling": "", "p2p_fitup": "N/A", "p2p_weld": "N/A", "rolling": "", "ls_fitup": "", "ls_weld": "", "rerolling": "", "remarks": ""},
+      {"sr": 7, "priority": "", "tag": "M02_572-D-0051", "moc": "HIC", "joint": "AL-2", "width": 2460, "thk": "46", "id": 2500, "desc": "Shell", "avail": "Not Available", "cutting": "", "beveling": "", "p2p_fitup": "N/A", "p2p_weld": "N/A", "rolling": "", "ls_fitup": "", "ls_weld": "", "rerolling": "", "remarks": ""},
+      {"sr": 8, "priority": "", "tag": "M02_572-D-0051", "moc": "HIC", "joint": "AL-3", "width": 2470, "thk": "46", "id": 2500, "desc": "Shell", "avail": "Not Available", "cutting": "", "beveling": "", "p2p_fitup": "N/A", "p2p_weld": "N/A", "rolling": "", "ls_fitup": "", "ls_weld": "", "rerolling": "", "remarks": ""},
+      {"sr": 9, "priority": "", "tag": "M02_572-D-0051", "moc": "CLADDED", "joint": "AL-4", "width": 678, "thk": "14+3.2", "id": 800, "desc": "Boot Shell", "avail": "Not Available", "cutting": "", "beveling": "", "p2p_fitup": "N/A", "p2p_weld": "N/A", "rolling": "", "ls_fitup": "", "ls_weld": "", "rerolling": "", "remarks": ""},
+      {"sr": 10, "priority": "", "tag": "M03_572-D-0052", "moc": "HIC", "joint": "AL-1", "width": 1980, "thk": "12", "id": 1850, "desc": "Shell", "avail": "Not Available", "cutting": "", "beveling": "", "p2p_fitup": "N/A", "p2p_weld": "N/A", "rolling": "", "ls_fitup": "", "ls_weld": "", "rerolling": "", "remarks": ""},
+      {"sr": 11, "priority": "", "tag": "M03_572-D-0052", "moc": "HIC", "joint": "AL-2", "width": 2550, "thk": "10", "id": 1850, "desc": "Shell", "avail": "Not Available", "cutting": "", "beveling": "", "p2p_fitup": "N/A", "p2p_weld": "N/A", "rolling": "", "ls_fitup": "", "ls_weld": "", "rerolling": "", "remarks": ""},
+      {"sr": 12, "priority": "", "tag": "M03_572-D-0052", "moc": "CLADDED", "joint": "AL-3", "width": 914.3, "thk": "10+3.2", "id": 610, "desc": "Boot Shell", "avail": "Not Available", "cutting": "", "beveling": "", "p2p_fitup": "N/A", "p2p_weld": "N/A", "rolling": "", "ls_fitup": "", "ls_weld": "", "rerolling": "", "remarks": ""},
+      {"sr": 13, "priority": "", "tag": "M04_572-D-0055", "moc": "CS", "joint": "AL-1", "width": 1100, "thk": "8", "id": 2440, "desc": "Shell", "avail": "Available", "cutting": "", "beveling": "", "p2p_fitup": "N/A", "p2p_weld": "N/A", "rolling": "", "ls_fitup": "", "ls_weld": "", "rerolling": "", "remarks": ""},
+      {"sr": 14, "priority": "", "tag": "M04_572-D-0055", "moc": "CS", "joint": "AL-2", "width": 2450, "thk": "8", "id": 2440, "desc": "Shell", "avail": "Available", "cutting": "", "beveling": "", "p2p_fitup": "N/A", "p2p_weld": "N/A", "rolling": "", "ls_fitup": "", "ls_weld": "", "rerolling": "", "remarks": ""},
+      {"sr": 15, "priority": "", "tag": "M04_572-D-0055", "moc": "CS", "joint": "AL-3", "width": 2450, "thk": "8", "id": 2440, "desc": "Shell", "avail": "Available", "cutting": "", "beveling": "", "p2p_fitup": "N/A", "p2p_weld": "N/A", "rolling": "", "ls_fitup": "", "ls_weld": "", "rerolling": "", "remarks": ""},
+      {"sr": 16, "priority": "", "tag": "M05_572-D-0058", "moc": "SS", "joint": "AL-1", "width": 1950, "thk": "8", "id": 1980, "desc": "Shell", "avail": "Available", "cutting": "Done", "beveling": "Done", "p2p_fitup": "N/A", "p2p_weld": "N/A", "rolling": "Done", "ls_fitup": "Done", "ls_weld": "", "rerolling": "", "remarks": ""},
+      {"sr": 17, "priority": "", "tag": "M05_572-D-0058", "moc": "SS", "joint": "AL-2", "width": 1950, "thk": "8", "id": 1980, "desc": "Shell", "avail": "Available", "cutting": "Done", "beveling": "Done", "p2p_fitup": "N/A", "p2p_weld": "N/A", "rolling": "Done", "ls_fitup": "Done", "ls_weld": "", "rerolling": "", "remarks": ""},
+      {"sr": 18, "priority": "", "tag": "M05_572-D-0058", "moc": "SS", "joint": "AL-3", "width": 1950, "thk": "8", "id": 1980, "desc": "Shell", "avail": "Available", "cutting": "Done", "beveling": "Done", "p2p_fitup": "N/A", "p2p_weld": "N/A", "rolling": "Done", "ls_fitup": "Done", "ls_weld": "", "rerolling": "", "remarks": ""},
+      {"sr": 19, "priority": "", "tag": "M05_572-D-0058", "moc": "SS", "joint": "AL-4", "width": 1950, "thk": "8", "id": 1980, "desc": "Shell", "avail": "Available", "cutting": "Done", "beveling": "Done", "p2p_fitup": "N/A", "p2p_weld": "N/A", "rolling": "Done", "ls_fitup": "Done", "ls_weld": "", "rerolling": "", "remarks": ""},
+      {"sr": 20, "priority": "", "tag": "M05_572-D-0058", "moc": "SS", "joint": "AL-5", "width": 1400, "thk": "8", "id": 1980, "desc": "Shell", "avail": "Available", "cutting": "Done", "beveling": "Done", "p2p_fitup": "N/A", "p2p_weld": "N/A", "rolling": "Done", "ls_fitup": "Done", "ls_weld": "", "rerolling": "", "remarks": ""},
+      {"sr": 21, "priority": "", "tag": "M06_572-D-0075", "moc": "HIC", "joint": "AL-1", "width": 2950, "thk": "20", "id": 4500, "desc": "Shell", "avail": "Not Available", "cutting": "", "beveling": "", "p2p_fitup": "", "p2p_weld": "", "rolling": "", "ls_fitup": "N/A", "ls_weld": "N/A", "rerolling": "N/A", "remarks": ""},
+      {"sr": 22, "priority": "", "tag": "M06_572-D-0075", "moc": "HIC", "joint": "AL-2", "width": 2950, "thk": "20", "id": 4500, "desc": "Shell", "avail": "Not Available", "cutting": "", "beveling": "", "p2p_fitup": "N/A", "p2p_weld": "N/A", "rolling": "", "ls_fitup": "", "ls_weld": "", "rerolling": "", "remarks": ""},
+      {"sr": 23, "priority": "", "tag": "M06_572-D-0075", "moc": "HIC", "joint": "AL-3", "width": 2950, "thk": "20", "id": 4500, "desc": "Shell", "avail": "Not Available", "cutting": "", "beveling": "", "p2p_fitup": "", "p2p_weld": "", "rolling": "", "ls_fitup": "N/A", "ls_weld": "N/A", "rerolling": "N/A", "remarks": ""},
+      {"sr": 24, "priority": "", "tag": "M06_572-D-0075", "moc": "HIC", "joint": "AL-4", "width": 2950, "thk": "20", "id": 4500, "desc": "Shell", "avail": "Not Available", "cutting": "", "beveling": "", "p2p_fitup": "N/A", "p2p_weld": "N/A", "rolling": "", "ls_fitup": "", "ls_weld": "", "rerolling": "", "remarks": ""},
+      {"sr": 25, "priority": "", "tag": "M06_572-D-0075", "moc": "HIC", "joint": "AL-5", "width": 1600, "thk": "20", "id": 4500, "desc": "Shell", "avail": "Not Available", "cutting": "", "beveling": "", "p2p_fitup": "", "p2p_weld": "", "rolling": "", "ls_fitup": "N/A", "ls_weld": "N/A", "rerolling": "N/A", "remarks": ""},
+      {"sr": 26, "priority": "", "tag": "M06_572-D-0075", "moc": "HIC", "joint": "AL-6", "width": 1600, "thk": "20", "id": 4500, "desc": "Shell", "avail": "Not Available", "cutting": "", "beveling": "", "p2p_fitup": "N/A", "p2p_weld": "N/A", "rolling": "", "ls_fitup": "", "ls_weld": "", "rerolling": "", "remarks": ""},
+      {"sr": 27, "priority": "", "tag": "M06_572-D-0075", "moc": "HIC", "joint": "AL-7", "width": 2950, "thk": "20", "id": 4500, "desc": "Shell", "avail": "Not Available", "cutting": "", "beveling": "", "p2p_fitup": "", "p2p_weld": "", "rolling": "", "ls_fitup": "N/A", "ls_weld": "N/A", "rerolling": "N/A", "remarks": ""},
+      {"sr": 28, "priority": "", "tag": "M06_572-D-0075", "moc": "HIC", "joint": "AL-8", "width": 2950, "thk": "20", "id": 4500, "desc": "Shell", "avail": "Not Available", "cutting": "", "beveling": "", "p2p_fitup": "N/A", "p2p_weld": "N/A", "rolling": "", "ls_fitup": "", "ls_weld": "", "rerolling": "", "remarks": ""},
+      {"sr": 29, "priority": "", "tag": "M06_572-D-0075", "moc": "HIC", "joint": "AL-9", "width": 2950, "thk": "20", "id": 4500, "desc": "Shell", "avail": "Not Available", "cutting": "", "beveling": "", "p2p_fitup": "", "p2p_weld": "", "rolling": "", "ls_fitup": "N/A", "ls_weld": "N/A", "rerolling": "N/A", "remarks": ""},
+      {"sr": 30, "priority": "", "tag": "M06_572-D-0075", "moc": "HIC", "joint": "AL-10", "width": 2950, "thk": "20", "id": 4500, "desc": "Shell", "avail": "Not Available", "cutting": "", "beveling": "", "p2p_fitup": "N/A", "p2p_weld": "N/A", "rolling": "", "ls_fitup": "", "ls_weld": "", "rerolling": "", "remarks": ""},
+      {"sr": 31, "priority": "", "tag": "M06_572-D-0075", "moc": "HIC", "joint": "AL-11", "width": 793.8, "thk": "10+3.2", "id": 610, "desc": "Boot Shell", "avail": "Not Available", "cutting": "", "beveling": "", "p2p_fitup": "N/A", "p2p_weld": "N/A", "rolling": "", "ls_fitup": "", "ls_weld": "", "rerolling": "", "remarks": ""},
+      {"sr": 32, "priority": "", "tag": "M07_572-D-0313", "moc": "CS", "joint": "AL-1", "width": 2950, "thk": "25", "id": 5000, "desc": "Shell", "avail": "Available", "cutting": "", "beveling": "", "p2p_fitup": "", "p2p_weld": "", "rolling": "", "ls_fitup": "N/A", "ls_weld": "N/A", "rerolling": "N/A", "remarks": ""},
+      {"sr": 33, "priority": "", "tag": "M07_572-D-0313", "moc": "CS", "joint": "AL-2", "width": 2950, "thk": "25", "id": 5000, "desc": "Shell", "avail": "Available", "cutting": "", "beveling": "", "p2p_fitup": "N/A", "p2p_weld": "N/A", "rolling": "", "ls_fitup": "", "ls_weld": "", "rerolling": "", "remarks": ""},
+      {"sr": 34, "priority": "", "tag": "M07_572-D-0313", "moc": "CS", "joint": "AL-3", "width": 2950, "thk": "25", "id": 5000, "desc": "Shell", "avail": "Available", "cutting": "", "beveling": "", "p2p_fitup": "", "p2p_weld": "", "rolling": "", "ls_fitup": "N/A", "ls_weld": "N/A", "rerolling": "N/A", "remarks": ""},
+      {"sr": 35, "priority": "", "tag": "M07_572-D-0313", "moc": "CS", "joint": "AL-4", "width": 2950, "thk": "25", "id": 5000, "desc": "Shell", "avail": "Available", "cutting": "", "beveling": "", "p2p_fitup": "N/A", "p2p_weld": "N/A", "rolling": "", "ls_fitup": "", "ls_weld": "", "rerolling": "", "remarks": ""},
+      {"sr": 36, "priority": "", "tag": "M07_572-D-0313", "moc": "CS", "joint": "AL-5", "width": 2950, "thk": "25", "id": 5000, "desc": "Shell", "avail": "Available", "cutting": "", "beveling": "", "p2p_fitup": "", "p2p_weld": "", "rolling": "", "ls_fitup": "N/A", "ls_weld": "N/A", "rerolling": "N/A", "remarks": ""},
+      {"sr": 37, "priority": "", "tag": "M07_572-D-0313", "moc": "CS", "joint": "AL-6", "width": 2950, "thk": "25", "id": 5000, "desc": "Shell", "avail": "Available", "cutting": "", "beveling": "", "p2p_fitup": "N/A", "p2p_weld": "N/A", "rolling": "", "ls_fitup": "", "ls_weld": "", "rerolling": "", "remarks": ""},
+      {"sr": 38, "priority": "", "tag": "M07_572-D-0313", "moc": "CS", "joint": "AL-7", "width": 1800, "thk": "25", "id": 5000, "desc": "Shell", "avail": "Available", "cutting": "", "beveling": "", "p2p_fitup": "", "p2p_weld": "", "rolling": "", "ls_fitup": "N/A", "ls_weld": "N/A", "rerolling": "N/A", "remarks": ""},
+      {"sr": 39, "priority": "", "tag": "M07_572-D-0313", "moc": "CS", "joint": "AL-8", "width": 1800, "thk": "25", "id": 5000, "desc": "Shell", "avail": "Available", "cutting": "", "beveling": "", "p2p_fitup": "N/A", "p2p_weld": "N/A", "rolling": "", "ls_fitup": "", "ls_weld": "", "rerolling": "", "remarks": ""},
+      {"sr": 40, "priority": "", "tag": "M07_572-D-0313", "moc": "CS", "joint": "AL-9", "width": 2950, "thk": "25", "id": 5000, "desc": "Shell", "avail": "Available", "cutting": "", "beveling": "", "p2p_fitup": "", "p2p_weld": "", "rolling": "", "ls_fitup": "N/A", "ls_weld": "N/A", "rerolling": "N/A", "remarks": ""},
+      {"sr": 41, "priority": "", "tag": "M07_572-D-0313", "moc": "CS", "joint": "AL-10", "width": 2950, "thk": "25", "id": 5000, "desc": "Shell", "avail": "Available", "cutting": "", "beveling": "", "p2p_fitup": "N/A", "p2p_weld": "N/A", "rolling": "", "ls_fitup": "", "ls_weld": "", "rerolling": "", "remarks": ""},
+      {"sr": 42, "priority": "", "tag": "M07_572-D-0313", "moc": "CS", "joint": "AL-11", "width": 2284, "thk": "14", "id": 5015, "desc": "Skirt", "avail": "Available", "cutting": "", "beveling": "", "p2p_fitup": "", "p2p_weld": "", "rolling": "", "ls_fitup": "N/A", "ls_weld": "N/A", "rerolling": "N/A", "remarks": ""},
+      {"sr": 43, "priority": "", "tag": "M07_572-D-0313", "moc": "CS", "joint": "AL-12", "width": 2284, "thk": "14", "id": 5015, "desc": "Skirt", "avail": "Available", "cutting": "", "beveling": "", "p2p_fitup": "N/A", "p2p_weld": "N/A", "rolling": "", "ls_fitup": "", "ls_weld": "", "rerolling": "", "remarks": ""},
+      {"sr": 44, "priority": "", "tag": "M08_572-D-0328", "moc": "CS", "joint": "AL-1", "width": 1550, "thk": "18", "id": 3500, "desc": "Shell", "avail": "Available", "cutting": "", "beveling": "", "p2p_fitup": "N/A", "p2p_weld": "N/A", "rolling": "", "ls_fitup": "", "ls_weld": "", "rerolling": "", "remarks": ""},
+      {"sr": 45, "priority": "", "tag": "M08_572-D-0328", "moc": "CS", "joint": "AL-2", "width": 2450, "thk": "18", "id": 3500, "desc": "Shell", "avail": "Available", "cutting": "", "beveling": "", "p2p_fitup": "N/A", "p2p_weld": "N/A", "rolling": "", "ls_fitup": "", "ls_weld": "", "rerolling": "", "remarks": ""},
+      {"sr": 46, "priority": "", "tag": "M08_572-D-0328", "moc": "CS", "joint": "AL-3", "width": 2450, "thk": "18", "id": 3500, "desc": "Shell", "avail": "Available", "cutting": "", "beveling": "", "p2p_fitup": "N/A", "p2p_weld": "N/A", "rolling": "", "ls_fitup": "", "ls_weld": "", "rerolling": "", "remarks": ""},
+      {"sr": 47, "priority": "", "tag": "M08_572-D-0328", "moc": "CS", "joint": "AL-4", "width": 2450, "thk": "18", "id": 3500, "desc": "Shell", "avail": "Available", "cutting": "", "beveling": "", "p2p_fitup": "N/A", "p2p_weld": "N/A", "rolling": "", "ls_fitup": "", "ls_weld": "", "rerolling": "", "remarks": ""},
+      {"sr": 48, "priority": "", "tag": "M08_572-D-0328", "moc": "CS", "joint": "AL-5", "width": 1958, "thk": "10", "id": 3510, "desc": "Skirt", "avail": "Available", "cutting": "", "beveling": "", "p2p_fitup": "N/A", "p2p_weld": "N/A", "rolling": "", "ls_fitup": "", "ls_weld": "", "rerolling": "", "remarks": ""},
+      {"sr": 49, "priority": "", "tag": "M09_572-D-0340", "moc": "CLADDED", "joint": "AL-1", "width": 2950, "thk": "20+3.2", "id": 4600, "desc": "Shell", "avail": "Not Available", "cutting": "", "beveling": "", "p2p_fitup": "", "p2p_weld": "", "rolling": "", "ls_fitup": "N/A", "ls_weld": "N/A", "rerolling": "N/A", "remarks": ""},
+      {"sr": 50, "priority": "", "tag": "M09_572-D-0340", "moc": "CLADDED", "joint": "AL-2", "width": 2950, "thk": "20+3.2", "id": 4600, "desc": "Shell", "avail": "Not Available", "cutting": "", "beveling": "", "p2p_fitup": "N/A", "p2p_weld": "N/A", "rolling": "", "ls_fitup": "", "ls_weld": "", "rerolling": "", "remarks": ""},
+      {"sr": 51, "priority": "", "tag": "M09_572-D-0340", "moc": "CLADDED", "joint": "AL-3", "width": 2450, "thk": "12+3.2", "id": 4600, "desc": "Shell", "avail": "Not Available", "cutting": "", "beveling": "", "p2p_fitup": "", "p2p_weld": "", "rolling": "", "ls_fitup": "N/A", "ls_weld": "N/A", "rerolling": "N/A", "remarks": ""},
+      {"sr": 52, "priority": "", "tag": "M09_572-D-0340", "moc": "CLADDED", "joint": "AL-4", "width": 2450, "thk": "12+3.2", "id": 4600, "desc": "Shell", "avail": "Not Available", "cutting": "", "beveling": "", "p2p_fitup": "N/A", "p2p_weld": "N/A", "rolling": "", "ls_fitup": "", "ls_weld": "", "rerolling": "", "remarks": ""},
+      {"sr": 53, "priority": "", "tag": "M09_572-D-0340", "moc": "CLADDED", "joint": "AL-5", "width": 1600, "thk": "12+3.2", "id": 4600, "desc": "Shell", "avail": "Not Available", "cutting": "", "beveling": "", "p2p_fitup": "", "p2p_weld": "", "rolling": "", "ls_fitup": "N/A", "ls_weld": "N/A", "rerolling": "N/A", "remarks": ""},
+      {"sr": 54, "priority": "", "tag": "M09_572-D-0340", "moc": "CLADDED", "joint": "AL-6", "width": 1600, "thk": "12+3.2", "id": 4600, "desc": "Shell", "avail": "Not Available", "cutting": "", "beveling": "", "p2p_fitup": "N/A", "p2p_weld": "N/A", "rolling": "", "ls_fitup": "", "ls_weld": "", "rerolling": "", "remarks": ""},
+      {"sr": 55, "priority": "", "tag": "M09_572-D-0340", "moc": "CLADDED", "joint": "AL-7", "width": 2450, "thk": "12+3.2", "id": 4600, "desc": "Shell", "avail": "Not Available", "cutting": "", "beveling": "", "p2p_fitup": "", "p2p_weld": "", "rolling": "", "ls_fitup": "N/A", "ls_weld": "N/A", "rerolling": "N/A", "remarks": ""},
+      {"sr": 56, "priority": "", "tag": "M09_572-D-0340", "moc": "CLADDED", "joint": "AL-8", "width": 2450, "thk": "12+3.2", "id": 4600, "desc": "Shell", "avail": "Not Available", "cutting": "", "beveling": "", "p2p_fitup": "N/A", "p2p_weld": "N/A", "rolling": "", "ls_fitup": "", "ls_weld": "", "rerolling": "", "remarks": ""},
+      {"sr": 57, "priority": "", "tag": "M09_572-D-0340", "moc": "CLADDED", "joint": "AL-9", "width": 2950, "thk": "20+3.2", "id": 4600, "desc": "Shell", "avail": "Not Available", "cutting": "", "beveling": "", "p2p_fitup": "", "p2p_weld": "", "rolling": "", "ls_fitup": "N/A", "ls_weld": "N/A", "rerolling": "N/A", "remarks": ""},
+      {"sr": 58, "priority": "", "tag": "M09_572-D-0340", "moc": "CLADDED", "joint": "AL-10", "width": 2950, "thk": "20+3.2", "id": 4600, "desc": "Shell", "avail": "Not Available", "cutting": "", "beveling": "", "p2p_fitup": "N/A", "p2p_weld": "N/A", "rolling": "", "ls_fitup": "", "ls_weld": "", "rerolling": "", "remarks": ""},
+      {"sr": 59, "priority": "", "tag": "M10_572-D-0801", "moc": "SS", "joint": "AL-1", "width": 1212, "thk": "8", "id": 340, "desc": "Shell", "avail": "Available", "cutting": "Done", "beveling": "Done", "p2p_fitup": "N/A", "p2p_weld": "N/A", "rolling": "Done", "ls_fitup": "Done", "ls_weld": "", "rerolling": "", "remarks": ""},
+      {"sr": 60, "priority": "", "tag": "M10_572-D-0801", "moc": "SS", "joint": "AL-2", "width": 1212, "thk": "8", "id": 340, "desc": "Shell", "avail": "Available", "cutting": "Done", "beveling": "Done", "p2p_fitup": "N/A", "p2p_weld": "N/A", "rolling": "Done", "ls_fitup": "Done", "ls_weld": "", "rerolling": "", "remarks": ""},
+      {"sr": 61, "priority": "", "tag": "M10_572-D-0801", "moc": "SS", "joint": "AL-3", "width": 1212, "thk": "8", "id": 340, "desc": "Shell", "avail": "Available", "cutting": "Done", "beveling": "Done", "p2p_fitup": "N/A", "p2p_weld": "N/A", "rolling": "Done", "ls_fitup": "Done", "ls_weld": "", "rerolling": "", "remarks": ""}
+    ];
+
+    const STAGES = [
+      { key: 'cutting', label: 'Cutting Done', short: 'Cutting' },
+      { key: 'beveling', label: 'Beveling Done', short: 'Beveling' },
+      { key: 'p2p_fitup', label: 'P2P Fitup Done', short: 'P2P Fitup' },
+      { key: 'p2p_weld', label: 'P2P Weld Done', short: 'P2P Weld' },
+      { key: 'rolling', label: 'Rolling Done', short: 'Rolling' },
+      { key: 'ls_fitup', label: 'LS Fitup Done', short: 'LS Fitup' },
+      { key: 'ls_weld', label: 'LS Weld Done', short: 'LS Weld' },
+      { key: 'rerolling', label: 'Re-Rolling Done', short: 'Re-Rolling' }
+    ];
+
+    // App State
+    let rows = [];
+    let currentTab = 'dashboard';
+    let db = null;
+    let auth = null;
+    let user = null;
+    let jointsColRef = null;
+    let metaDocRef = null;
+    let tagChart = null;
+    let stageChart = null;
+    let toastTimer = null;
+    let editingLegacyCells = new Set(); // track "sr:field" toggled to date picker
+    const remarkDebounce = {};
+
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'mk20270-portal';
+
+    // Helper: Check if a stage value counts as Done (valid YYYY-MM-DD date OR legacy "Done")
+    function isDateValue(val) {
+      return typeof val === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(val.trim());
+    }
+    function isDone(val) {
+      if (typeof val !== 'string') return false;
+      const v = val.trim();
+      return v.toLowerCase() === 'done' || isDateValue(v);
+    }
+    function isNA(val) {
+      return typeof val === 'string' && val.trim().toUpperCase() === 'N/A';
+    }
+
+    function showToast(msg, isError = false) {
+      const toast = document.getElementById('toast');
+      const inner = document.getElementById('toast-inner');
+      const msgEl = document.getElementById('toast-msg');
+      msgEl.textContent = msg;
+      inner.className = isError
+        ? 'flex items-center gap-2 px-4 py-2.5 rounded-lg shadow-lg text-sm font-medium bg-red-600 text-white'
+        : 'flex items-center gap-2 px-4 py-2.5 rounded-lg shadow-lg text-sm font-medium bg-emerald-600 text-white';
+      toast.classList.remove('translate-y-20', 'opacity-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.add('translate-y-20', 'opacity-0');
+      }, 2200);
+    }
+
+    function setSyncStatus(status) {
+      const dot = document.getElementById('sync-dot');
+      const text = document.getElementById('sync-text');
+      if (status === 'live') {
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse-dot';
+        text.textContent = 'Live Sync Active';
+      } else if (status === 'saving') {
+        dot.className = 'w-2 h-2 rounded-full bg-blue-400 animate-pulse-dot';
+        text.textContent = 'Saving...';
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-amber-400';
+        text.textContent = 'Local Preview Mode';
+      }
+    }
+
+    function updateTimestampDisplay(isoOrDate) {
+      const el = document.getElementById('last-updated-time');
+      try {
+        const d = isoOrDate ? new Date(isoOrDate) : new Date();
+        el.textContent = d.toLocaleString('en-GB', {
+          day: '2-digit',
+          month: 'short',
+          year: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit',
+          hour12: true
+        });
+      } catch {
+        el.textContent = 'Just now';
+      }
+    }
+
+    // Tab Switching
+    const tabDashboardBtn = document.getElementById('tab-dashboard');
+    const tabTrackerBtn = document.getElementById('tab-tracker');
+    const viewDashboard = document.getElementById('view-dashboard');
+    const viewTracker = document.getElementById('view-tracker');
+
+    function switchTab(tab) {
+      currentTab = tab;
+      const isDash = tab === 'dashboard';
+      tabDashboardBtn.setAttribute('aria-selected', isDash);
+      tabTrackerBtn.setAttribute('aria-selected', !isDash);
+      if (isDash) {
+        tabDashboardBtn.className = 'px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-md transition-all bg-accent text-white shadow-sm whitespace-nowrap';
+        tabTrackerBtn.className = 'px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-md transition-all text-slate-300 hover:text-white hover:bg-slate-800 whitespace-nowrap';
+        viewDashboard.classList.remove('hidden');
+        viewTracker.classList.add('hidden');
+        renderDashboard();
+      } else {
+        tabTrackerBtn.className = 'px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-md transition-all bg-accent text-white shadow-sm whitespace-nowrap';
+        tabDashboardBtn.className = 'px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-md transition-all text-slate-300 hover:text-white hover:bg-slate-800 whitespace-nowrap';
+        viewTracker.classList.remove('hidden');
+        viewDashboard.classList.add('hidden');
+        renderTrackerTable();
+      }
+    }
+    tabDashboardBtn.addEventListener('click', () => switchTab('dashboard'));
+    tabTrackerBtn.addEventListener('click', () => switchTab('tracker'));
+
+    // Filters
+    document.getElementById('filter-search').addEventListener('input', renderTrackerTable);
+    document.getElementById('filter-tag').addEventListener('change', renderTrackerTable);
+    document.getElementById('filter-avail').addEventListener('change', renderTrackerTable);
+    document.getElementById('btn-export-csv').addEventListener('click', exportCSV);
+
+    // =========================================================================
+    // FIREBASE INITIALIZATION & LIVE SYNC
+    // =========================================================================
+    async function initFirebase() {
+      try {
+        if (typeof __firebase_config === 'undefined') {
+          throw new Error('Firebase configuration not provided.');
+        }
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const app = initializeApp(firebaseConfig);
+        db = getFirestore(app);
+        auth = getAuth(app);
+
+        // Rule 3: Auth before queries
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          const cred = await signInWithCustomToken(auth, __initial_auth_token);
+          user = cred.user;
+        } else {
+          const cred = await signInAnonymously(auth);
+          user = cred.user;
+        }
+
+        // Rule 1: Strict public data path
+        jointsColRef = collection(db, 'artifacts', appId, 'public', 'data', 'joints');
+        metaDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'meta', 'portal_info');
+
+        // Seed if empty
+        const snap = await getDocs(jointsColRef);
+        if (snap.empty) {
+          const batch = writeBatch(db);
+          INITIAL_DATA.forEach((item) => {
+            const docId = `sr_${String(item.sr).padStart(3, '0')}`;
+            batch.set(doc(jointsColRef, docId), item);
+          });
+          batch.set(metaDocRef, { lastUpdated: new Date().toISOString() }, { merge: true });
+          await batch.commit();
+        }
+
+        // Listen for live updates
+        onSnapshot(
+          jointsColRef,
+          (snapshot) => {
+            const data = [];
+            snapshot.forEach((d) => data.push(d.data()));
+            data.sort((a, b) => Number(a.sr) - Number(b.sr));
+            rows = data;
+
+            document.getElementById('loading-banner').classList.add('hidden');
+            setSyncStatus('live');
+            populateTagFilter();
+            renderDashboard();
+            if (currentTab === 'tracker') {
+              renderTrackerTable();
+            }
+          },
+          (err) => {
+            console.error('Firestore snapshot error:', err);
+            document.getElementById('error-banner').classList.remove('hidden');
+            document.getElementById('error-message').textContent = 'Live sync interrupted. Retrying...';
+          }
+        );
+
+        onSnapshot(
+          metaDocRef,
+          (docSnap) => {
+            if (docSnap.exists() && docSnap.data().lastUpdated) {
+              updateTimestampDisplay(docSnap.data().lastUpdated);
+            } else {
+              updateTimestampDisplay();
+            }
+          },
+          () => updateTimestampDisplay()
+        );
+      } catch (err) {
+        console.warn('Running in local preview mode:', err);
+        rows = INITIAL_DATA.map((d) => ({ ...d }));
+        document.getElementById('loading-banner').classList.add('hidden');
+        setSyncStatus('local');
+        updateTimestampDisplay();
+        populateTagFilter();
+        renderDashboard();
+        renderTrackerTable();
+      }
+    }
+
+    async function saveFieldUpdate(sr, field, value) {
+      const idx = rows.findIndex((r) => Number(r.sr) === Number(sr));
+      if (idx !== -1) {
+        rows[idx][field] = value;
+      }
+
+      if (db && user && jointsColRef) {
+        try {
+          setSyncStatus('saving');
+          const docId = `sr_${String(sr).padStart(3, '0')}`;
+          const nowIso = new Date().toISOString();
+          await updateDoc(doc(jointsColRef, docId), { [field]: value });
+          await setDoc(metaDocRef, { lastUpdated: nowIso }, { merge: true });
+          setSyncStatus('live');
+          updateTimestampDisplay(nowIso);
+          showToast('Saved & synced live');
+        } catch (err) {
+          console.error('Save error:', err);
+          setSyncStatus('live');
+          showToast('Failed to save update', true);
+        }
+      } else {
+        updateTimestampDisplay();
+        renderDashboard();
+        showToast('Saved locally (preview mode)');
+      }
+    }
+
+    function populateTagFilter() {
+      const select = document.getElementById('filter-tag');
+      const currentVal = select.value;
+      const tags = [...new Set(rows.map((r) => r.tag))].sort();
+      select.innerHTML = '<option value="ALL">All Equipment Tags</option>' +
+        tags.map((t) => `<option value="${t}">${t}</option>`).join('');
+      if (tags.includes(currentVal)) select.value = currentVal;
+    }
+
+    // =========================================================================
+    // DASHBOARD RENDERING
+    // =========================================================================
+    function renderDashboard() {
+      if (!rows.length) return;
+
+      const tags = [...new Set(rows.map((r) => r.tag))].sort();
+      let totalApplicable = 0;
+      let totalCompleted = 0;
+      let legacyCount = 0;
+
+      const stageTotals = {};
+      STAGES.forEach((s) => {
+        stageTotals[s.key] = { done: 0, applicable: 0 };
+      });
+
+      const tagSummary = tags.map((tag) => {
+        const tagRows = rows.filter((r) => r.tag === tag);
+        let tDone = 0;
+        let tApp = 0;
+        const perStage = {};
+        STAGES.forEach((s) => {
+          let sDone = 0;
+          let sApp = 0;
+          tagRows.forEach((r) => {
+            const val = r[s.key] ?? '';
+            if (!isNA(val)) {
+              sApp++;
+              tApp++;
+              totalApplicable++;
+              stageTotals[s.key].applicable++;
+              if (isDone(val)) {
+                sDone++;
+                tDone++;
+                totalCompleted++;
+                stageTotals[s.key].done++;
+                if (typeof val === 'string' && val.trim().toLowerCase() === 'done') {
+                  legacyCount++;
+                }
+              }
+            }
+          });
+          perStage[s.key] = sDone;
+        });
+        return {
+          tag,
+          joints: tagRows.length,
+          perStage,
+          done: tDone,
+          applicable: tApp,
+          pct: tApp > 0 ? (tDone / tApp) * 100 : 0
+        };
+      });
+
+      const overallPct = totalApplicable > 0 ? (totalCompleted / totalApplicable) * 100 : 0;
+
+      // Legacy badge note
+      const legacyNoteEl = document.getElementById('legacy-count-note');
+      if (legacyCount > 0) {
+        legacyNoteEl.textContent = `${legacyCount} legacy "Done" entries — replace with dates in Tracker`;
+        legacyNoteEl.classList.remove('hidden');
+      } else {
+        legacyNoteEl.classList.add('hidden');
+      }
+
+      // Render KPI Cards
+      const kpiCards = [
+        { label: 'Total Joints', value: rows.length, sub: 'All shells & skirts', accent: 'border-l-navy' },
+        { label: 'Equipment Tags', value: tags.length, sub: 'M01 to M10', accent: 'border-l-navy' },
+        ...STAGES.map((s) => ({
+          label: s.label,
+          value: stageTotals[s.key].done,
+          sub: `of ${stageTotals[s.key].applicable} applicable`,
+          accent: stageTotals[s.key].done > 0 ? 'border-l-emerald-500' : 'border-l-slate-300'
+        })),
+        {
+          label: 'Overall Progress',
+          value: `${overallPct.toFixed(1)}%`,
+          sub: `${totalCompleted} / ${totalApplicable} stages`,
+          accent: 'border-l-accent',
+          highlight: true
+        }
+      ];
+
+      document.getElementById('kpi-grid').innerHTML = kpiCards
+        .map(
+          (k) => `
+          <div class="bg-white rounded-xl border border-slate-200 border-l-4 ${k.accent} p-3.5 shadow-sm flex flex-col justify-between ${k.highlight ? 'ring-1 ring-blue-100 bg-blue-50/40' : ''}">
+            <span class="text-[11px] font-semibold text-slate-500 uppercase tracking-wide">${k.label}</span>
+            <span class="text-xl sm:text-2xl font-extrabold ${k.highlight ? 'text-accent' : 'text-slate-900'} mt-1">${k.value}</span>
+            <span class="text-[11px] text-slate-500 mt-0.5">${k.sub}</span>
+          </div>`
+        )
+        .join('');
+
+      // Render Summary Table
+      const progressColor = (pct) => {
+        if (pct >= 75) return 'bg-emerald-500';
+        if (pct >= 40) return 'bg-blue-500';
+        if (pct > 0) return 'bg-amber-500';
+        return 'bg-slate-300';
+      };
+
+      document.getElementById('summary-tbody').innerHTML = tagSummary
+        .map(
+          (t) => `
+          <tr class="hover:bg-slate-50 transition-colors">
+            <td class="px-4 py-3 font-semibold text-slate-900 whitespace-nowrap">${t.tag}</td>
+            <td class="px-3 py-3 text-center font-medium text-slate-700">${t.joints}</td>
+            ${STAGES.map((s) => `<td class="px-3 py-3 text-center ${t.perStage[s.key] > 0 ? 'font-semibold text-emerald-700' : 'text-slate-400'}">${t.perStage[s.key]}</td>`).join('')}
+            <td class="px-4 py-3 whitespace-nowrap">
+              <div class="flex items-center gap-2.5">
+                <div class="flex-1 h-2 bg-slate-200 rounded-full overflow-hidden min-w-[70px]">
+                  <div class="h-full ${progressColor(t.pct)} rounded-full transition-all duration-300" style="width:${t.pct.toFixed(1)}%"></div>
+                </div>
+                <span class="text-xs font-bold text-slate-800 w-11 text-right">${t.pct.toFixed(1)}%</span>
+              </div>
+            </td>
+          </tr>`
+        )
+        .join('');
+
+      document.getElementById('summary-tfoot').innerHTML = `
+        <tr>
+          <td class="px-4 py-3 whitespace-nowrap">TOTAL</td>
+          <td class="px-3 py-3 text-center">${rows.length}</td>
+          ${STAGES.map((s) => `<td class="px-3 py-3 text-center">${stageTotals[s.key].done}</td>`).join('')}
+          <td class="px-4 py-3 whitespace-nowrap">
+            <div class="flex items-center gap-2.5">
+              <div class="flex-1 h-2.5 bg-slate-300 rounded-full overflow-hidden min-w-[70px]">
+                <div class="h-full bg-accent rounded-full transition-all duration-300" style="width:${overallPct.toFixed(1)}%"></div>
+              </div>
+              <span class="text-xs font-extrabold text-accent w-11 text-right">${overallPct.toFixed(1)}%</span>
+            </div>
+          </td>
+        </tr>`;
+
+      // Update Charts
+      updateCharts(tagSummary, stageTotals);
+    }
+
+    function updateCharts(tagSummary, stageTotals) {
+      const tagLabels = tagSummary.map((t) => t.tag.replace(/^M\d+_/, ''));
+      const tagData = tagSummary.map((t) => Number(t.pct.toFixed(1)));
+
+      const ctxTag = document.getElementById('tagProgressChart').getContext('2d');
+      if (tagChart) {
+        tagChart.data.labels = tagLabels;
+        tagChart.data.datasets[0].data = tagData;
+        tagChart.update();
+      } else {
+        tagChart = new Chart(ctxTag, {
+          type: 'bar',
+          data: {
+            labels: tagLabels,
+            datasets: [{
+              label: 'Overall Progress %',
+              data: tagData,
+              backgroundColor: tagData.map((v) => v >= 50 ? '#10b981' : v > 0 ? '#2563eb' : '#cbd5e1'),
+              borderRadius: 6,
+              maxBarThickness: 38
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+              y: {
+                beginAtZero: true,
+                max: 100,
+                ticks: { callback: (v) => v + '%', font: { size: 11 } },
+                grid: { color: '#e2e8f0' }
+              },
+              x: {
+                ticks: { font: { size: 10 }, maxRotation: 40, minRotation: 25 },
+                grid: { display: false }
+              }
+            },
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                callbacks: { label: (ctx) => `${ctx.parsed.y}% completed` }
+              }
+            }
+          }
+        });
+      }
+
+      const stageLabels = STAGES.map((s) => s.short);
+      const stageData = STAGES.map((s) => {
+        const st = stageTotals[s.key];
+        return st.applicable > 0 ? Number(((st.done / st.applicable) * 100).toFixed(1)) : 0;
+      });
+
+      const ctxStage = document.getElementById('stageCompletionChart').getContext('2d');
+      if (stageChart) {
+        stageChart.data.labels = stageLabels;
+        stageChart.data.datasets[0].data = stageData;
+        stageChart.update();
+      } else {
+        stageChart = new Chart(ctxStage, {
+          type: 'bar',
+          data: {
+            labels: stageLabels,
+            datasets: [{
+              label: 'Stage Completion %',
+              data: stageData,
+              backgroundColor: '#2563eb',
+              borderRadius: 6,
+              maxBarThickness: 28
+            }]
+          },
+          options: {
+            indexAxis: 'y',
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+              x: {
+                beginAtZero: true,
+                max: 100,
+                ticks: { callback: (v) => v + '%', font: { size: 11 } },
+                grid: { color: '#e2e8f0' }
+              },
+              y: {
+                ticks: { font: { size: 11, weight: '600' } },
+                grid: { display: false }
+              }
+            },
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                callbacks: {
+                  label: (ctx) => {
+                    const st = stageTotals[STAGES[ctx.dataIndex].key];
+                    return `${ctx.parsed.x}% (${st.done}/${st.applicable})`;
+                  }
+                }
+              }
+            }
+          }
+        });
+      }
+    }
+
+    // =========================================================================
+    // TRACKER TABLE RENDERING & EDITING
+    // =========================================================================
+    function getFilteredRows() {
+      const q = document.getElementById('filter-search').value.trim().toLowerCase();
+      const tagF = document.getElementById('filter-tag').value;
+      const availF = document.getElementById('filter-avail').value;
+
+      return rows.filter((r) => {
+        if (tagF !== 'ALL' && r.tag !== tagF) return false;
+        if (availF !== 'ALL' && r.avail !== availF) return false;
+        if (q) {
+          const hay = `${r.sr} ${r.tag} ${r.moc} ${r.joint} ${r.desc} ${r.remarks || ''}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+    }
+
+    function escapeAttr(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/"/g, '&quot;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
+    function renderStageCell(row, stageKey) {
+      const val = (row[stageKey] ?? '').trim();
+      if (isNA(val)) {
+        return `<td class="px-2 py-2 bg-slate-200/80 text-slate-500 text-center font-semibold select-none border-r border-slate-100">N/A</td>`;
+      }
+
+      const cellKey = `${row.sr}:${stageKey}`;
+      const isLegacy = val.toLowerCase() === 'done';
+
+      if (isLegacy && !editingLegacyCells.has(cellKey)) {
+        return `
+          <td class="px-2 py-1.5 border-r border-slate-100 bg-emerald-50/60">
+            <div class="flex items-center justify-between gap-1">
+              <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200 whitespace-nowrap">
+                Done (Legacy)
+              </span>
+              <button type="button" data-action="edit-legacy" data-sr="${row.sr}" data-field="${stageKey}"
+                class="text-[10px] font-semibold text-accent hover:text-blue-800 underline px-1 py-0.5 rounded">
+                Date
+              </button>
+            </div>
+          </td>`;
+      }
+
+      const dateVal = isDateValue(val) ? val : '';
+      return `
+        <td class="px-1.5 py-1.5 border-r border-slate-100 ${dateVal ? 'bg-emerald-50/50' : ''}">
+          <input type="date" value="${escapeAttr(dateVal)}"
+            data-sr="${row.sr}" data-field="${stageKey}"
+            class="stage-date-input w-full px-2 py-1 text-xs border ${dateVal ? 'border-emerald-300 bg-white text-emerald-900 font-medium' : 'border-slate-300 bg-white text-slate-700'} rounded focus:ring-2 focus:ring-accent focus:border-accent outline-none" />
+        </td>`;
+    }
+
+    function renderTrackerTable() {
+      const filtered = getFilteredRows();
+      document.getElementById('tracker-showing-count').textContent = `Showing ${filtered.length} of ${rows.length} joints`;
+
+      const tbody = document.getElementById('tracker-tbody');
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="18" class="px-4 py-10 text-center text-sm text-slate-500">No matching joints found. Adjust your filters.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered
+        .map((r) => {
+          const availBadgeClass = r.avail === 'Available'
+            ? 'border-emerald-300 bg-emerald-50 text-emerald-800 font-semibold'
+            : 'border-amber-300 bg-amber-50 text-amber-800 font-medium';
+          return `
+            <tr class="hover:bg-slate-50/80 transition-colors">
+              <td class="px-2 py-2 text-center font-semibold text-slate-600 sticky-col-1 bg-white border-r border-slate-100">${r.sr}</td>
+              <td class="px-3 py-2 font-semibold text-slate-900 whitespace-nowrap sticky-col-2 bg-white border-r border-slate-200">${r.tag}</td>
+              <td class="px-2.5 py-2 whitespace-nowrap text-slate-700">${r.moc}</td>
+              <td class="px-2.5 py-2 whitespace-nowrap font-semibold text-slate-800">${r.joint}</td>
+              <td class="px-2.5 py-2 text-right text-slate-700">${r.width}</td>
+              <td class="px-2.5 py-2 text-right text-slate-700">${r.thk}</td>
+              <td class="px-2.5 py-2 text-right text-slate-700">${r.id}</td>
+              <td class="px-2.5 py-2 whitespace-nowrap text-slate-700">${r.desc}</td>
+              <td class="px-2 py-1.5 border-r border-slate-100">
+                <select data-sr="${r.sr}" data-field="avail"
+                  class="avail-select w-full px-2 py-1 text-xs border rounded outline-none focus:ring-2 focus:ring-accent ${availBadgeClass}">
+                  <option value="Available" ${r.avail === 'Available' ? 'selected' : ''}>Available</option>
+                  <option value="Not Available" ${r.avail === 'Not Available' ? 'selected' : ''}>Not Available</option>
+                </select>
+              </td>
+              ${STAGES.map((s) => renderStageCell(r, s.key)).join('')}
+              <td class="px-2 py-1.5">
+                <input type="text" value="${escapeAttr(r.remarks)}" placeholder="Add remark..."
+                  data-sr="${r.sr}" data-field="remarks"
+                  class="remark-input w-full px-2 py-1 text-xs border border-slate-300 rounded focus:ring-2 focus:ring-accent focus:border-accent outline-none" />
+              </td>
+            </tr>`;
+        })
+        .join('');
+    }
+
+    // Event delegation for tracker edits
+    const trackerTbody = document.getElementById('tracker-tbody');
+
+    trackerTbody.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-action="edit-legacy"]');
+      if (!btn) return;
+      const sr = btn.dataset.sr;
+      const field = btn.dataset.field;
+      editingLegacyCells.add(`${sr}:${field}`);
+      renderTrackerTable();
+    });
+
+    trackerTbody.addEventListener('change', (e) => {
+      const el = e.target;
+      if (el.classList.contains('stage-date-input')) {
+        const sr = Number(el.dataset.sr);
+        const field = el.dataset.field;
+        editingLegacyCells.delete(`${sr}:${field}`);
+        saveFieldUpdate(sr, field, el.value);
+      } else if (el.classList.contains('avail-select')) {
+        const sr = Number(el.dataset.sr);
+        const field = el.dataset.field;
+        saveFieldUpdate(sr, field, el.value);
+      }
+    });
+
+    trackerTbody.addEventListener('input', (e) => {
+      const el = e.target;
+      if (el.classList.contains('remark-input')) {
+        const sr = Number(el.dataset.sr);
+        const field = el.dataset.field;
+        const val = el.value;
+        clearTimeout(remarkDebounce[sr]);
+        remarkDebounce[sr] = setTimeout(() => {
+          saveFieldUpdate(sr, field, val);
+        }, 600);
+      }
+    });
+
+    // =========================================================================
+    // CSV EXPORT
+    // =========================================================================
+    function exportCSV() {
+      const headers = [
+        'Sr.#', 'Tag #', 'MOC', 'Joint #', 'Width (mm)', 'Thk. (mm)', 'I.D (mm)',
+        'Description', 'Plates Availability', 'Cutting', 'Beveling',
+        'P2P Fitup', 'P2P Welding', 'Rolling', 'Long Seam Fitup', 'Long Seam Welding',
+        'Re-Rolling', 'Remarks'
+      ];
+      const csvRows = [headers.join(',')];
+      rows.forEach((r) => {
+        const vals = [
+          r.sr, r.tag, r.moc, r.joint, r.width, r.thk, r.id, r.desc, r.avail,
+          r.cutting, r.beveling, r.p2p_fitup, r.p2p_weld, r.rolling,
+          r.ls_fitup, r.ls_weld, r.rerolling, r.remarks || ''
+        ].map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`);
+        csvRows.push(vals.join(','));
+      });
+      const blob = new Blob([csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `MK20270_Fabrication_Tracker_${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('CSV exported');
+    }
+
+    // Boot
+    window.addEventListener('load', initFirebase);
+  </script>
+</body>
+</html>
